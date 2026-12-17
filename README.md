@@ -123,19 +123,57 @@ npm run build
 
 ---
 
-## Free Deployment Instructions (Render + Vercel / Render Static)
+## Free Deployment Instructions (No Card Required)
 
-### Option A: Render Blueprint (`render.yaml`)
-1. Push repository to GitHub (ensure `backend/.env` is excluded via `.gitignore`).
-2. In Render Dashboard, create a **New Blueprint Instance** pointing to your repository (reads [`render.yaml`](render.yaml)).
-3. Set secrets in Render Environment Variables:
-   - On `spotter-truck-routing-api`: `HERE_API_KEY` and/or `ORS_API_KEY`, plus `CORS_ALLOWED_ORIGINS=https://<your-frontend-domain>`.
-   - On `spotter-truck-routing-web`: `VITE_API_BASE_URL=https://<your-api-service>.onrender.com/api`.
-4. Note: Render's free Web Service uses ephemeral local disk (`db.sqlite3` snapshots reset on restart); swap `DATABASES` to Render PostgreSQL or Neon free tier if persistent history across deploys is desired.
+### Primary Deployment: Vercel Frontend + Vercel Django Backend + Free Serverless Postgres (Neon / Supabase)
 
-### Option B: Vercel Frontend + Render/Docker Backend
-1. Deploy `backend/` using [`backend/Dockerfile`](backend/Dockerfile) or Render Python runtime.
-2. Import `frontend/` into Vercel (uses [`frontend/vercel.json`](frontend/vercel.json)), set `VITE_API_BASE_URL=https://<backend-url>/api`, and deploy.
+Deploying both services on Vercel Hobby with a free managed Postgres database requires no credit card and preserves persistent `RouteAnalysisSnapshot` history for the 0–48h forecast slider across serverless cold starts.
+
+#### 1. Create a Free Postgres Database (Neon or Supabase)
+1. Create a free project in **Neon** or **Supabase** (no card required).
+2. Copy the pooled connection URI (`postgresql://...` with `?sslmode=require`) as your **`DATABASE_URL`**.
+
+#### 2. Push Code to GitHub
+Ensure `backend/.env` and `backend/db.sqlite3` remain excluded by [`.gitignore`](.gitignore), then push the repository to GitHub.
+
+#### 3. Run Database Migrations Against Production `DATABASE_URL`
+Vercel's serverless filesystem is ephemeral/read-only at runtime. Run Django migrations from your local machine against your Neon/Supabase `DATABASE_URL` (one time before or right after first deploy — never per request):
+
+```powershell
+cd backend
+$env:DATABASE_URL="postgresql://<user>:<password>@<host>/<db>?sslmode=require"
+.\.venv\Scripts\python.exe manage.py migrate --noinput
+Remove-Item Env:DATABASE_URL
+```
+
+*(Note: If your Vercel Django preset allows overriding the Build Command and `DATABASE_URL` is reachable during builds, you may optionally set the Build Command to `python manage.py migrate --noinput && python manage.py collectstatic --noinput`.)*
+
+#### 4. Deploy Backend Project on Vercel (`spotter-truck-routing-api`)
+1. In Vercel → **Add New Project** → import your GitHub repo.
+2. Set **Root Directory** to `backend` (Vercel auto-detects **Django** and uses Install Command `pip install -r requirements.txt`; [`backend/vercel.json`](backend/vercel.json) raises the function `maxDuration` to 60s for live multi-corridor routing + Open-Meteo calls).
+3. Add **Environment Variables** on `spotter-truck-routing-api`:
+   - `DJANGO_DEBUG` = `False`
+   - `DJANGO_SECRET_KEY` = strong random 50+ char key
+   - `DATABASE_URL` = your Neon/Supabase Postgres URI
+   - `ROUTING_PROVIDER` = `auto`
+   - `ORS_API_KEY` = your OpenRouteService key (and optionally `HERE_API_KEY`)
+   - `DJANGO_ALLOWED_HOSTS` = `.vercel.app` (already included automatically whenever `VERCEL` env is present)
+   - `CORS_ALLOWED_ORIGINS` = `https://<your-frontend-project>.vercel.app` *(update & redeploy after Step 5)*
+4. Deploy and verify `https://<your-api-project>.vercel.app/api/health/` returns HTTP `200` (`"status": "ok"`).
+
+#### 5. Deploy Frontend Project on Vercel (`spotter-truck-routing-web`)
+1. In Vercel → **Add New Project** → import the same GitHub repo.
+2. Set **Root Directory** to `frontend` (Framework Preset: **Vite**; [`frontend/vercel.json`](frontend/vercel.json) configures SPA routing).
+3. Set **Environment Variable**:
+   - `VITE_API_BASE_URL` = `https://<your-api-project>.vercel.app/api` *(no trailing slash)*
+4. Deploy, copy your final frontend `https://...vercel.app` origin, set it in `CORS_ALLOWED_ORIGINS` on `spotter-truck-routing-api`, and **Redeploy** the backend if needed (preview `.vercel.app` origins are also supported cleanly via `CORS_ALLOWED_ORIGIN_REGEXES`).
+
+---
+
+### Alternative Hosting Options (Render Blueprint / Docker)
+
+- **Render Blueprint ([`render.yaml`](render.yaml)):** Supported as an alternative (`spotter-truck-routing-api` + `spotter-truck-routing-web`); note Render free web services sleep after inactivity and may require card verification depending on account status, and SQLite disk is ephemeral unless attached to Render/Neon Postgres.
+- **Containers ([`backend/Dockerfile`](backend/Dockerfile), [`frontend/Dockerfile`](frontend/Dockerfile)):** Suitable for Docker hosts such as Hugging Face Spaces or Railway.
 
 ---
 
