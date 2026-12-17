@@ -17,7 +17,8 @@ frontend/.env
 *.local
 
 # IDE / OS
-.vscode/
 .idea/
 .DS_Store
 Thumbs.db
+config.bat
+node_modules
