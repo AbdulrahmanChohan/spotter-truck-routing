@@ -1,7 +1,7 @@
 # Spotter AI — Weather-Aware Truck Routing
 
-- **Hosted app:** `[HOSTED URL]`
-- **Loom walkthrough:** `[LOOM URL]`
+- **Hosted app:** https://spotter-truck-routing-opal.vercel.app
+- **Loom walkthrough:** https://www.loom.com/share/008969aecabf495db47b589df165978b
 
 Full-stack logistics dispatch application that evaluates up to **3 actual alternative commercial truck routes** against hourly weather forecasts at estimated checkpoint arrival times (`10`, `25`, or `50` miles), enforces exact wind/rain/snow and load-weight risk overrides, recommends the safest route via lexicographical safety priorities, and provides an interactive **weather-risk heatmap** and **0–48-hour forecast slider**.
 
